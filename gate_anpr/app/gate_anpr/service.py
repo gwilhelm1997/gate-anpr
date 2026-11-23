@@ -44,7 +44,9 @@ class LaneRuntime:
 
     def rules(self) -> Rules:
         s = self.lane
-        return Rules(s.min_confidence / 100, s.min_consistent, s.min_plate_width)
+        # Approved-list lanes accept one clear read at 95%; allow-all lanes keep 99%.
+        single = 0.95 if s.access == "approved" else 0.99
+        return Rules(s.min_confidence / 100, s.min_consistent, s.min_plate_width, single)
 
 
 class GateAnpr:

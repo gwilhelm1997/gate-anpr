@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 2.8.3
+
+- On approved-list lanes a single read at 95% or higher now opens the gate (allow-all lanes still need 99%).
+
 ## 2.8.2
 
 - A single read at 99% or higher with no other plate in view now opens the gate, instead of waiting for a second frame that often never came.

@@ -51,7 +51,7 @@ class FakeMqtt:
         self.sent[topic] = payload
 
 
-def plate(text, width, conf=0.97):
+def plate(text, width, conf=0.93):
     return PlateRead(text, text, conf, 0.9, (1800, 1400, 1800 + width, 1400 + width // 4))
 
 
@@ -322,3 +322,9 @@ def test_character_vote_never_guesses_a_doubtful_character():
     conflict = [Frame(i, i * 0.5, 3840, 2160, [r]) for i, r in enumerate(
         [misread("NBR594", 0), misread("NBR594", 1), misread("NBR591", 2), misread("NBR591", 3)])]
     assert not evaluate(conflict, Rules(0.9, 2, 60)).accepted
+
+
+def test_single_read_threshold_95_on_approved_lanes_99_on_allow_all():
+    from gate_anpr.service import LaneRuntime
+    assert LaneRuntime(Lane(name="a", access="approved")).rules().single_read_confidence == 0.95
+    assert LaneRuntime(Lane(name="b", access="all")).rules().single_read_confidence == 0.99
