@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 2.8.6
+
+- No-plate reads and near misses (low confidence, insufficient frames, inconsistent) are deleted after 2 days; everything else keeps the normal retention.
+
 ## 2.8.5
 
 - History entries can be deleted by reason (POST api/events/delete), with their images.

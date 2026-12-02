@@ -133,6 +133,10 @@ class Lane:
         return data
 
 
+SHORT_LIVED = ["no_plate", "low_confidence", "insufficient_frames", "inconsistent"]  # kept 2 days
+SHORT_LIVED_DAYS = 2
+
+
 class Store:
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
@@ -299,13 +303,13 @@ class Store:
             rows = self._db.execute(sql, args).fetchall()
         return [{**dict(r), "detail": json.loads(r["detail"])} for r in rows]
 
-    def delete_events(self, reasons: list[str]) -> int:
-        """Permanently delete events with these reasons, and their images."""
-        marks = ",".join("?" * len(reasons))
+    def delete_events(self, reasons: list[str], older_than_days: float = 0) -> int:
+        """Permanently delete events with these reasons (optionally only older ones), and their images."""
+        where = f"reason IN ({','.join('?' * len(reasons))}) AND ts < ?"
+        args = [*reasons, time.time() - older_than_days * 86400]
         with self._lock, self._db:
-            rows = self._db.execute(
-                f"SELECT image, plate_image FROM events WHERE reason IN ({marks})", reasons).fetchall()
-            self._db.execute(f"DELETE FROM events WHERE reason IN ({marks})", reasons)
+            rows = self._db.execute(f"SELECT image, plate_image FROM events WHERE {where}", args).fetchall()
+            self._db.execute(f"DELETE FROM events WHERE {where}", args)
         for row in rows:
             for name in (row["image"], row["plate_image"]):
                 if name:

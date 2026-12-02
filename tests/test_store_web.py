@@ -4,7 +4,7 @@ import time
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
-from gate_anpr.store import Lane, Store
+from gate_anpr.store import SHORT_LIVED, SHORT_LIVED_DAYS, Lane, Store
 from gate_anpr.web import create_app
 
 
@@ -77,6 +77,15 @@ def test_delete_events_by_reason(tmp_path):
     store.set_event_images(1, "0000001.jpg", None)
     assert store.delete_events(["no_plate", "low_confidence"]) == 2
     assert [e["reason"] for e in store.events()] == ["opened"] and not (store.images / "0000001.jpg").exists()
+
+
+def test_short_lived_reasons_expire_after_two_days(tmp_path):
+    store = Store(tmp_path)
+    for ts, reason in ((time.time() - 3 * 86400, "no_plate"), (time.time() - 3 * 86400, "opened"),
+                       (time.time() - 3600, "low_confidence")):
+        store.add_event({"ts": ts, "result": "rejected", "reason": reason, "granted": False})
+    assert store.delete_events(SHORT_LIVED, SHORT_LIVED_DAYS) == 1
+    assert sorted(e["reason"] for e in store.events()) == ["low_confidence", "opened"]
 
 
 class Svc:

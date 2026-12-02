@@ -21,7 +21,7 @@ from .ha import HomeAssistant
 from .mqtt import MqttBridge
 from .recognition import RecognitionEngine
 from .service import GateAnpr, Options
-from .store import Store
+from .store import SHORT_LIVED, SHORT_LIVED_DAYS, Store
 from .web import SUPERVISOR_IP, create_app, serve
 
 _LOG = logging.getLogger("gate_anpr")
@@ -112,6 +112,7 @@ async def main() -> None:
         async def housekeeping():
             while True:
                 removed = await asyncio.to_thread(store.prune, options.retention_days)
+                removed += await asyncio.to_thread(store.delete_events, SHORT_LIVED, SHORT_LIVED_DAYS)
                 if removed:
                     _LOG.info("Removed %s events older than %s days", removed, options.retention_days)
                 await asyncio.sleep(6 * 3600)
