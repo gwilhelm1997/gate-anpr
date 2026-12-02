@@ -299,6 +299,22 @@ class Store:
             rows = self._db.execute(sql, args).fetchall()
         return [{**dict(r), "detail": json.loads(r["detail"])} for r in rows]
 
+    def delete_events(self, reasons: list[str]) -> int:
+        """Permanently delete events with these reasons, and their images."""
+        marks = ",".join("?" * len(reasons))
+        with self._lock, self._db:
+            rows = self._db.execute(
+                f"SELECT image, plate_image FROM events WHERE reason IN ({marks})", reasons).fetchall()
+            self._db.execute(f"DELETE FROM events WHERE reason IN ({marks})", reasons)
+        for row in rows:
+            for name in (row["image"], row["plate_image"]):
+                if name:
+                    (self.images / name).unlink(missing_ok=True)
+        if rows:
+            with self._lock:
+                self._db.execute("VACUUM")
+        return len(rows)
+
     def prune(self, retention_days: int) -> int:
         cutoff = time.time() - retention_days * 86400
         with self._lock, self._db:

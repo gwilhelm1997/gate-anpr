@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 2.8.5
+
+- History entries can be deleted by reason (POST api/events/delete), with their images.
+
 ## 2.8.4
 
 - After a motion-only read finds no plate, motion alone is ignored for 30 s (wind-blown foliage at night caused a read every 6 s). The vehicle sensor always reads.

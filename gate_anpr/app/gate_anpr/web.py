@@ -92,6 +92,14 @@ def create_app(service, allowed_ips: set) -> web.Application:
         )
         return web.json_response(rows)
 
+    async def delete_events(request):
+        reasons = (await request.json()).get("reasons")
+        if not isinstance(reasons, list) or not reasons or not all(isinstance(r, str) for r in reasons):
+            raise web.HTTPBadRequest(text="reasons: a list of result reasons is required")
+        deleted = service.store.delete_events(reasons)
+        _LOG.info("Deleted %d history entries (%s)", deleted, ", ".join(reasons))
+        return web.json_response({"deleted": deleted})
+
     async def save_lane(request):
         body = await request.json()
         lid = int(body.pop("id", 0) or 0)
@@ -161,6 +169,7 @@ def create_app(service, allowed_ips: set) -> web.Application:
         web.get("/api/state", state),
         web.get("/api/entities", entities),
         web.get("/api/events", events),
+        web.post("/api/events/delete", delete_events),
         web.post("/api/lanes", save_lane),
         web.delete("/api/lanes/{lane}", delete_lane),
         web.post("/api/lanes/{lane}/test", test),

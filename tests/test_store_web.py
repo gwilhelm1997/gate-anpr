@@ -69,6 +69,16 @@ def test_prune_removes_old_events_and_images(tmp_path):
     assert len(store.events()) == 1 and not (store.images / "0000001.jpg").exists()
 
 
+def test_delete_events_by_reason(tmp_path):
+    store = Store(tmp_path)
+    for reason in ("no_plate", "low_confidence", "opened"):
+        store.add_event({"ts": time.time(), "result": "rejected", "reason": reason, "granted": False})
+    (store.images / "0000001.jpg").write_bytes(b"x")
+    store.set_event_images(1, "0000001.jpg", None)
+    assert store.delete_events(["no_plate", "low_confidence"]) == 2
+    assert [e["reason"] for e in store.events()] == ["opened"] and not (store.images / "0000001.jpg").exists()
+
+
 class Svc:
     def __init__(self, store):
         self.store = store
