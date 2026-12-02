@@ -16,6 +16,7 @@ from .stream import StreamReader, to_image
 
 _LOG = logging.getLogger(__name__)
 EVENT_TYPE = "gate_anpr_access"
+MOTION_QUIET = 30.0  # seconds motion alone is ignored after a motion read found no plate
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,8 @@ class LaneRuntime:
         self.last_event: dict | None = None
         self.parked = ParkedFilter()
         self.retrigger = False  # a trigger arrived while a read was running
+        self.retrigger_vehicle = False  # ...and it came from the vehicle sensor, not just motion
+        self.motion_quiet_until = 0.0  # motion alone is ignored until then after a read found nothing
 
     def region(self) -> Region:
         s = self.lane
@@ -226,7 +229,7 @@ class GateAnpr:
                 continue
             if rt.lane.trigger_entity == entity_id:
                 asyncio.create_task(self.run_session(lane_id, test=False))
-            elif rt.lane.motion_entity == entity_id:
+            elif rt.lane.motion_entity == entity_id and self._clock() >= rt.motion_quiet_until:
                 asyncio.create_task(self.run_session(lane_id, test=False, early=True))
 
     async def run_session(self, lane_id: int, test: bool, early: bool = False) -> dict | None:
@@ -238,17 +241,23 @@ class GateAnpr:
         if rt.lock.locked():
             if not test:
                 rt.retrigger = True
+                rt.retrigger_vehicle = rt.retrigger_vehicle or not early
             _LOG.debug("%s: recognition already running; trigger noted", rt.lane.name)
             return None
         async with rt.lock:
             try:
                 while True:
-                    rt.retrigger = False
+                    rt.retrigger = rt.retrigger_vehicle = False
                     event = await self._session(rt, test, early)
+                    if early and event is not None and not event.get("plate"):
+                        # Wind, insects or rain set off motion all night: let it rest, the vehicle sensor still works.
+                        rt.motion_quiet_until = self._clock() + MOTION_QUIET
                     if test or not rt.retrigger or event is None or event["detail"]["verdict"]["accepted"]:
                         return event
+                    if not rt.retrigger_vehicle and self._clock() < rt.motion_quiet_until:
+                        return event
                     _LOG.info("%s: vehicle still present after an unsuccessful read; reading again", rt.lane.name)
-                    early = False
+                    early = early and not rt.retrigger_vehicle
             finally:
                 await self.publish_status(rt, "idle" if self.engine.ready else "engine not ready")
 

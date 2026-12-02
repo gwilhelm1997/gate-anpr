@@ -1,6 +1,11 @@
 # Changelog
 
 
+## 2.8.4
+
+- After a motion-only read finds no plate, motion alone is ignored for 30 s (wind-blown foliage at night caused a read every 6 s). The vehicle sensor always reads.
+- A re-read started by motion is no longer logged as a vehicle read when it finds nothing.
+
 ## 2.8.3
 
 - On approved-list lanes a single read at 95% or higher now opens the gate (allow-all lanes still need 99%).

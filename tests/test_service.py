@@ -296,6 +296,25 @@ async def test_vehicle_trigger_during_unsuccessful_motion_read_reads_again(make,
     assert len(svc.store.events()) == 1  # the empty motion read is not logged
 
 
+async def test_motion_alone_rests_after_an_empty_read(make, fake_ha):
+    svc = make([], auto_open=True, lanes=[lane_data(motion_entity="binary_sensor.gate_cam_motion")])
+    original, calls = svc._session, []
+
+    async def session(rt, test, early=False):
+        calls.append(early)
+        return await original(rt, test, early)
+
+    svc._session = session
+    await asyncio.gather(svc.run_session(1, False, early=True), svc.run_session(1, False, early=True))
+    assert calls == [True]  # blowing foliage re-triggering motion gets no second read
+    await svc.on_vehicle("binary_sensor.gate_cam_motion")
+    await asyncio.sleep(0.1)
+    assert calls == [True] and not svc.store.events()  # still resting
+    await svc.on_vehicle("binary_sensor.gate_cam_vehicle")
+    await asyncio.sleep(0.3)
+    assert calls == [True, False]  # the vehicle sensor always reads
+
+
 def chars(text, weak=None, conf=0.99, low=0.5):
     return tuple(low if i == weak else conf for i in range(len(text)))
 
